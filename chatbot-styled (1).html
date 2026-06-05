@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>광탄중학교 챗봇</title>
+
+  <!-- 부드러운 글씨체 (Gowun Dodum). 더 둥근 느낌을 원하면 Jua 등으로 교체 가능 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet" />
+
+  <!-- Bot Framework Web Chat -->
+  <script src="https://cdn.botframework.com/botframework-webchat/latest/webchat.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      font-family: "Gowun Dodum", "Apple SD Gothic Neo", sans-serif;
+      /* 두 컬러를 아주 옅게 깔아둔 파스텔 배경 */
+      background: linear-gradient(135deg, #FBEFFB 0%, #ECFBF8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 챗봇 크기: 가로 = 화면 절반, 세로 = 화면 2/3 */
+    #chat-container {
+      width: 50vw;
+      height: 66vh;
+      min-width: 320px;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 18px 45px -10px rgba(170, 120, 175, 0.35);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 상단 헤더 (파스텔 그라데이션) */
+    #chat-header {
+      flex: 0 0 auto;
+      padding: 16px 22px;
+      background: linear-gradient(135deg, #DE8DE2 0%, #AFEEE6 100%);
+      color: #3a3a3a;
+      font-size: 18px;
+      letter-spacing: 0.5px;
+    }
+
+    #webchat {
+      flex: 1 1 auto;
+      min-height: 0;
+      background-color: #FFFFFF;
+    }
+
+    /* 메시지 글씨를 조금 더 크게 (가독성) */
+    #webchat .webchat__bubble__content,
+    #webchat .webchat__basic-transcript__content {
+      font-size: 16px !important;
+    }
+
+    /* 모바일에서는 화면을 꽉 채움 */
+    @media (max-width: 768px) {
+      #chat-container {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="chat-container">
+    <div id="chat-header">광탄중학교 챗봇</div>
+    <div id="webchat" role="main"></div>
+  </div>
+
+  <script>
+    // ───────────────────────────────────────────────
+    // ★ 여기에 Copilot Studio의 토큰 엔드포인트를 붙여넣으세요
+    //   (Copilot Studio → 설정 → 채널 → 모바일 앱/이메일 → 토큰 엔드포인트 복사)
+    const tokenEndpoint = "https://default62ae463a9f124edf85444f6ca38345.24.environment.api.powerplatform.com/powervirtualagents/botsbyschema/cre4a_ms_eun/directline/token?api-version=2022-03-01-preview";
+    // ───────────────────────────────────────────────
+
+    // 디자인 설정 (파스텔 / 부드러운 글씨 / 테두리만 있는 버튼)
+    const styleOptions = {
+      // 전체 배경 & 기본 강조색
+      backgroundColor: "#FFFFFF",
+      accent: "#DE8DE2",
+      primaryFont: "'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif",
+
+      // 봇 말풍선 — 민트 파스텔
+      bubbleBackground: "#AFEEE6",
+      bubbleTextColor: "#2D4A45",
+      bubbleBorderColor: "#AFEEE6",
+      bubbleBorderRadius: 16,
+      bubbleBorderStyle: "solid",
+      bubbleBorderWidth: 1,
+
+      // 사용자 말풍선 — 핑크 파스텔
+      bubbleFromUserBackground: "#DE8DE2",
+      bubbleFromUserTextColor: "#4A2A4C",
+      bubbleFromUserBorderColor: "#DE8DE2",
+      bubbleFromUserBorderRadius: 16,
+      bubbleFromUserBorderStyle: "solid",
+      bubbleFromUserBorderWidth: 1,
+
+      // 입력창
+      sendBoxBackground: "#FFFFFF",
+      sendBoxBorderTop: "solid 1px #EADBEB",
+      sendBoxButtonColor: "#DE8DE2",
+      sendBoxButtonColorOnHover: "#C46BC9",
+      sendBoxTextColor: "#3a3a3a",
+      sendBoxPlaceholderColor: "#9b8a9c",
+
+      // 빠른 응답(버튼) — 색상 없이 테두리만
+      suggestedActionBackgroundColor: "transparent",
+      suggestedActionBackgroundColorOnHover: "#FBEFFB",
+      suggestedActionBorderColor: "#DE8DE2",
+      suggestedActionBorderStyle: "solid",
+      suggestedActionBorderWidth: 1.5,
+      suggestedActionTextColor: "#B85CBD",
+      suggestedActionBorderRadius: 18,
+      suggestedActionLayout: "flow",
+
+      // 아바타
+      botAvatarInitials: "AI",
+      botAvatarBackgroundColor: "#AFEEE6",
+      userAvatarInitials: "나",
+      userAvatarBackgroundColor: "#DE8DE2",
+      avatarSize: 34,
+      avatarBorderRadius: "50%",
+
+      hideUploadButton: false
+    };
+
+    // ── 아래는 Copilot Studio 표준 연결 코드 (수정 불필요) ──
+    const environmentEndPoint = tokenEndpoint.slice(0, tokenEndpoint.indexOf("/powervirtualagents"));
+    const apiVersion = tokenEndpoint.slice(tokenEndpoint.indexOf("api-version")).split("=")[1];
+    const regionalChannelSettingsURL = `${environmentEndPoint}/powervirtualagents/regionalchannelsettings?api-version=${apiVersion}`;
+
+    // 대화 자동 시작
+    function createCustomStore() {
+      return window.WebChat.createStore({}, ({ dispatch }) => (next) => (action) => {
+        if (action.type === "DIRECT_LINE/CONNECT_FULFILLED") {
+          dispatch({
+            type: "DIRECT_LINE/POST_ACTIVITY",
+            meta: { method: "keyboard" },
+            payload: {
+              activity: {
+                channelData: { postBack: true },
+                name: "startConversation",
+                type: "event"
+              }
+            }
+          });
+        }
+        return next(action);
+      });
+    }
+
+    async function initializeChat() {
+      try {
+        const settings = await fetch(regionalChannelSettingsURL).then((r) => r.json());
+        const directLineUrl = settings.channelUrlsById.directline;
+        if (!directLineUrl) throw new Error("DirectLine URL을 가져오지 못했습니다.");
+
+        const conversationInfo = await fetch(tokenEndpoint).then((r) => r.json());
+        if (!conversationInfo.token) throw new Error("토큰을 가져오지 못했습니다.");
+
+        const directLine = window.WebChat.createDirectLine({
+          domain: `${directLineUrl}v3/directline`,
+          token: conversationInfo.token
+        });
+
+        window.WebChat.renderWebChat(
+          { directLine, styleOptions, store: createCustomStore() },
+          document.getElementById("webchat")
+        );
+      } catch (err) {
+        console.error("챗봇 초기화 실패:", err);
+        document.getElementById("webchat").innerHTML =
+          '<p style="padding:24px;color:#9b8a9c;">챗봇을 불러오지 못했습니다. 토큰 엔드포인트를 확인해 주세요.</p>';
+      }
+    }
+
+    initializeChat();
+  </script>
+</body>
+</html>
